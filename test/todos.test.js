@@ -1,5 +1,6 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createApp } from '../src/app.js';
 
@@ -60,5 +61,17 @@ describe('todo API', () => {
   it('returns 400 for invalid JSON', async () => {
     const res = await fetch(`${baseUrl}/api/todos`, { method: 'POST', body: '{broken' });
     assert.equal(res.status, 400);
+  });
+
+  it('reports health with the version from package.json', async () => {
+    const res = await request('GET', '/api/health');
+    assert.equal(res.status, 200);
+    const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+    assert.deepEqual(await res.json(), { status: 'ok', version: pkg.version });
+  });
+
+  it('returns 405 for non-GET methods on /api/health', async () => {
+    assert.equal((await request('POST', '/api/health', {})).status, 405);
+    assert.equal((await request('DELETE', '/api/health')).status, 405);
   });
 });

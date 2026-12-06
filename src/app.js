@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { TodoStore } from './store.js';
 
 const MAX_BODY_BYTES = 64 * 1024;
+
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 function sendJson(res, status, body) {
   const payload = body === undefined ? '' : JSON.stringify(body);
@@ -47,6 +50,7 @@ function parseId(value) {
  * Creates the request handler of the todo API.
  *
  * Routes:
+ *   GET    /api/health       health check   {"status": "ok", "version": "..."}
  *   GET    /api/todos        list all todos
  *   POST   /api/todos        create a todo   {"title": "..."}
  *   GET    /api/todos/:id    get one todo
@@ -58,6 +62,11 @@ export function createApp({ store = new TodoStore() } = {}) {
     try {
       const url = new URL(req.url, 'http://localhost');
       const parts = url.pathname.split('/').filter(Boolean);
+
+      if (parts[0] === 'api' && parts[1] === 'health' && parts.length === 2) {
+        if (req.method === 'GET') return sendJson(res, 200, { status: 'ok', version });
+        return sendError(res, 405, 'Method not allowed');
+      }
 
       if (parts[0] !== 'api' || parts[1] !== 'todos' || parts.length > 3) {
         return sendError(res, 404, 'Not found');

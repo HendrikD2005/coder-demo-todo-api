@@ -13,4 +13,6 @@ npm test         # node --test
 
 ## API
 
+- `GET /api/health` returns `{"status": "ok", "version": "<version from package.json>"}`.
+
 See `src/app.js` for the list of routes.
