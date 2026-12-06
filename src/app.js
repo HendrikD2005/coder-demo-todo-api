@@ -35,6 +35,16 @@ class HttpError extends Error {
   }
 }
 
+/**
+ * Returns the trimmed title, or throws a 400 HttpError if it is not a non-empty string.
+ */
+function validateTitle(value) {
+  if (typeof value !== 'string') throw new HttpError(400, '"title" must be a string');
+  const title = value.trim();
+  if (title === '') throw new HttpError(400, '"title" must not be empty');
+  return title;
+}
+
 function parseId(value) {
   const id = Number.parseInt(value, 10);
   if (!Number.isInteger(id) || id < 1 || String(id) !== value) {
@@ -67,8 +77,8 @@ export function createApp({ store = new TodoStore() } = {}) {
         if (req.method === 'GET') return sendJson(res, 200, store.list());
         if (req.method === 'POST') {
           const body = await readJson(req);
-          const title = typeof body.title === 'string' ? body.title : '';
-          return sendJson(res, 201, store.create(title));
+          if (body.title === undefined) throw new HttpError(400, '"title" is required');
+          return sendJson(res, 201, store.create(validateTitle(body.title)));
         }
         return sendError(res, 405, 'Method not allowed');
       }
@@ -83,7 +93,9 @@ export function createApp({ store = new TodoStore() } = {}) {
         if (body.done !== undefined && typeof body.done !== 'boolean') {
           return sendError(res, 400, '"done" must be a boolean');
         }
-        const todo = store.update(id, body);
+        const changes = { ...body };
+        if (body.title !== undefined) changes.title = validateTitle(body.title);
+        const todo = store.update(id, changes);
         return todo ? sendJson(res, 200, todo) : sendError(res, 404, 'Todo not found');
       }
       if (req.method === 'DELETE') {

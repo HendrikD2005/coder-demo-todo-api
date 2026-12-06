@@ -53,6 +53,49 @@ describe('todo API', () => {
     assert.equal((await request('GET', `/api/todos/${todo.id}`)).status, 404);
   });
 
+  it('trims surrounding whitespace from a valid title', async () => {
+    const res = await request('POST', '/api/todos', { title: '  Trim me \t' });
+    assert.equal(res.status, 201);
+    assert.equal((await res.json()).title, 'Trim me');
+  });
+
+  it('rejects a create request without a title', async () => {
+    const res = await request('POST', '/api/todos', { done: false });
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /title/);
+  });
+
+  it('rejects a non-string title on create', async () => {
+    for (const title of [42, null, true, ['a'], { text: 'a' }]) {
+      const res = await request('POST', '/api/todos', { title });
+      assert.equal(res.status, 400, `title ${JSON.stringify(title)} should be rejected`);
+      assert.match((await res.json()).error, /title/);
+    }
+  });
+
+  it('rejects an empty or whitespace-only title on create', async () => {
+    for (const title of ['', '   ', '\t\n']) {
+      const res = await request('POST', '/api/todos', { title });
+      assert.equal(res.status, 400, `title ${JSON.stringify(title)} should be rejected`);
+      assert.match((await res.json()).error, /title/);
+    }
+  });
+
+  it('trims and validates the title on PATCH', async () => {
+    const todo = await (await request('POST', '/api/todos', { title: 'Old' })).json();
+    const res = await request('PATCH', `/api/todos/${todo.id}`, { title: '  New  ' });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).title, 'New');
+
+    for (const title of ['', '  ', 7, null]) {
+      const bad = await request('PATCH', `/api/todos/${todo.id}`, { title });
+      assert.equal(bad.status, 400, `title ${JSON.stringify(title)} should be rejected`);
+      assert.match((await bad.json()).error, /title/);
+    }
+    const unchanged = await (await request('GET', `/api/todos/${todo.id}`)).json();
+    assert.equal(unchanged.title, 'New');
+  });
+
   it('returns 404 for unknown routes', async () => {
     assert.equal((await request('GET', '/nope')).status, 404);
   });
